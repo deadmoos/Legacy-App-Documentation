@@ -1,0 +1,1 @@
+import{_ as s,c as a,o as n,ae as i}from"./chunks/framework.Cd-3tpCq.js";const u=JSON.parse('{"title":"Editing These Docs","description":"","frontmatter":{},"headers":[],"relativePath":"readme.md","filePath":"readme.md"}'),t={name:"readme.md"};function o(d,e,l,r,c,p){return n(),a("div",null,e[0]||(e[0]=[i("",14)]))}const g=s(t,[["render",o]]);export{u as __pageData,g as default};
