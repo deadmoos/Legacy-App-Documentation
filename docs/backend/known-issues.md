@@ -38,6 +38,39 @@ that `user` is non-null. A login attempt with an unknown email dereferences `Non
 **Fix:** check `if not user: return 401` immediately after the lookup, before reading
 `user.id`.
 
+### 🟢 Same-named attachments overwrote each other (fixed) {#same-named-attachments-overwrote-each-other}
+
+Until the Drive release, S3 keys were built from the filename alone:
+`tickets/<ticket_id>/<filename>` (Mailgun) and `emails/<org_id>/<message_id>/<filename>`
+(IMAP). A second `Scan.pdf` on the same ticket, or two `document.pdf` in one email, replaced
+the first object, so older messages opened the newer file. Keys now include the message id
+and the file's position. **Objects overwritten before the fix are not recoverable** unless S3
+versioning was on for the bucket; old keys were deliberately left as they are.
+
+### 🟠 An inbound email that fails once is never retried {#failed-inbound-email-is-never-retried}
+
+If normalizing an IMAP email fails (one S3 error is enough), `mark_normalization_failed()`
+commits its `email_normalization_cache` row as `failed`. `claim_normalization()` inserts with
+`ON CONFLICT DO NOTHING`, so that row can never be claimed again, and
+`wait_for_normalization()` raises for `failed` on every later poll. The result is that **no
+ticket is created** and the only trace is a line in the worker log.
+`cleanup_stale_normalization_locks()` marks stale rows `failed` too, with the same effect.
+Found by reading the code on 2026-12-21; not yet reproduced or seen in production.
+
+To check for affected emails (read-only):
+
+```sql
+SELECT org_id, message_id, error_message, created_at
+FROM tickets.email_normalization_cache
+WHERE status = 'failed'
+ORDER BY created_at DESC;
+```
+
+**Fix:** let exactly one worker atomically re-claim a `failed` row, with a limited number of
+attempts and a backoff. Also check `_fetch_and_process()` in `imap_ingest.py`: `last_seen_uid`
+can move past a failed email when a later one in the batch succeeds, so it may not be fetched
+again.
+
 ### 🟡 Duplicate `reset-password` route {#duplicate-reset-password-route}
 
 Two handlers are registered for `POST /api/auth/reset-password`: the public OTP-based

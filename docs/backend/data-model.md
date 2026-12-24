@@ -18,6 +18,7 @@ reference for every table, grouped by schema.
 | `email` | Email Blaster | `contacts`, `campaigns`, `segments`, `contact_segment` |
 | `dealcalc` | Deal Calculator | `deals` |
 | `hr` | Attendance | `attendance_sessions`, `attendance_breaks`, `attendance_audits` |
+| `drive` | Google Drive export | `connections`, `exports`, `export_associations`, `export_events`, `ticket_destinations`, `oauth_states` |
 
 Cross-schema foreign keys are common: nearly everything points back to `public.users`,
 `public.organizations`, or `public.groups`.
@@ -141,12 +142,17 @@ The connection record for a real email account the desk sends/receives from.
 | `tags` | json | default `[]` |
 | `created_at`, `updated_at`, `last_activity_at` | datetime | |
 | `last_seen_uid` | bigint | nullable |
-| `due_at` | datetime | `created_at + org_sla hours` |
+| `due_at` | datetime | `created_at + org_sla hours`; reset to `now + SLA` on every reopen |
 | `org_sla` | int | default `48` |
-| `escalation_email_sent_at` | datetime | set once by the escalation worker (dedupe) |
+| `escalation_email_sent_at` | datetime | set by the escalation worker (dedupe); cleared on reopen |
+| `last_inbound_at` | datetime | server time of the latest customer message; drives unread |
 
 `messages` and `notes` are `cascade="all, delete-orphan"` relationships, so deleting a
 ticket removes its thread.
+
+**`tickets.ticket_reads`** holds per-user read markers: PK `(ticket_id, user_id)`, both
+`ON DELETE CASCADE`, plus `last_read_at` (NULL = explicitly marked unread). See
+[Read state](/backend/tickets-api#read-state).
 
 **Status values** seen in the code: `open`, `pending`, `waiting_customer`,
 `waiting_third_party`, `waiting_internal_review`, `closed`. Inbound mail
@@ -221,7 +227,7 @@ Relationships: `author`, `updated_by_user`, `attachments` (dynamic), and `notifi
 | `message_id` | int FK → ticket_messages | nullable (set for message attachments) |
 | `note_id` | int FK → ticket_notes | nullable (set for note attachments) |
 | `filename`, `content_type`, `size` | | |
-| `s3_key`, `s3_etag` | | object location in S3 (served via presigned URLs) |
+| `s3_key`, `s3_etag` | | object location in S3 (served via presigned URLs). New keys include the message id and position, so same-named files no longer share an object. |
 | `is_inline`, `cid` | bool / varchar | inline images referenced by `cid:` in the HTML |
 | `created_at` | datetime | |
 
@@ -319,6 +325,23 @@ Audit trail for admin punch-in/out corrections: `org_id`, `session_id`, `target_
 `created_at`. See [Attendance API → admin edits](/backend/attendance-api#admin-edit-a-session).
 
 ---
+
+## Schema: `drive` {#schema-drive}
+
+Added by migration `c9d0e1f2a3b4` (applied to production 2026-12-23). Models in
+`models/drive_models.py`. See [Google Drive Export](/modules/google-drive).
+
+| Table | Holds |
+| --- | --- |
+| `connections` | The org's connected Google account: status, encrypted refresh token, who connected it. |
+| `exports` | One per file copied to one folder: source identity (S3 key, ETag, size, MD5), destination, `status`, attempts, lease, encrypted resumable-upload session, the Drive file id and its verified size and MD5, and `availability_status`. Unique per source + destination, which is what makes saving idempotent. |
+| `export_associations` | Which ticket and attachment asked for an export, and who asked. `current_ticket_id` follows merges; links become NULL when a ticket or attachment is deleted, so history survives. |
+| `export_events` | Append-only history: `requested`, `saved`, `attempt_failed`, `failed`, `retry_requested`, `merged`, `attachment_deleted`, `external_change_observed`, `reuse_refused`, … with actor and detail. |
+| `ticket_destinations` | Each ticket's chosen folder (deleted with the ticket). |
+| `oauth_states` | Short-lived, single-use state for the Google sign-in. |
+
+Ticket merges and deletes lock the affected tickets and record the change here in the same
+transaction.
 
 ## Migrations
 

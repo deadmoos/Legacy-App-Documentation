@@ -23,7 +23,25 @@ All routes are wrapped in `DefaultLayout` with `meta.requiresAuth`.
 ### Ticket list — `TicketList.vue`
 
 - Paginated list with the `TicketFiltersPanel` (status, priority) in a sidebar.
-- Inline `AssigneeDropdown`, `StatusDropdown`, `PriorityDropdown` per row/card.
+- Two views, toggled top-right: **cards** (`TicketCard`) and a dense Gmail/Freshdesk-style
+  **list** (`TicketListRow`). List columns (status, priority, assignee, tags) appear based on
+  the list's own width via CSS container queries in `TicketList.vue`.
+- Page size selector (10 / 25 / 50 / 100; backend caps at 100). Always starts at **25** on
+  load and is deliberately not remembered, to keep default queries light. The card/list
+  choice is remembered per user in `localStorage` under `ticketListPrefs_<user_id>`.
+- **Responsive:** the filter panel is docked on the right at `xl` (1280px+) and becomes a
+  slide-in drawer (a "Filters" button with an active-filter count) below that. The list view
+  uses a CSS grid that stacks each ticket into three lines (contact/time, subject, pills)
+  when the list is narrower than 780px. Cards move their controls under the content on phones.
+  On phones the global sidebar is an off-canvas menu opened from the header's hamburger
+  (`DefaultLayout.vue`, `uiStore.mobileNavOpen`). Layout decisions that CSS can't make use
+  `src/composables/useMediaQuery.js`.
+- **Per-user unread state**: unread tickets get bold text, a dot, and an accent bar. Toggle
+  one via the dot (list) or eye button (card); bulk "Mark read / Mark unread" in the batch
+  bar. `TicketDetails` marks a ticket read on open. See
+  [Read state](/backend/tickets-api#read-state).
+- Inline `AssigneeDropdown`, `StatusDropdown`, `PriorityDropdown` per row/card (assign
+  permissions shared via `composables/useAssignableUsers.js`).
 - Batch operations via `BatchAssignDialog` and `BatchStatusDropdown`.
 - Persists filter selections to `localStorage` and seeds the
   [`ticketNav` store](/architecture/state-management#ticketnav--srcstoresticketnavstorejs)
@@ -49,6 +67,8 @@ The largest view in the app. It handles:
 | Component | Role |
 | --- | --- |
 | `TicketCard.vue` | Summary card with status/priority/assignee pills. |
+| `TicketListRow.vue` | Dense row for the list view: mailbox pill over the contact, subject + preview, compact status/priority pills. |
+| `PillSelect.vue` | Small tinted pill that opens a popup menu; the compact status/priority editor in list rows. |
 | `CreateTicketDialog.vue` | Modal to compose a new ticket/email (group, mailbox, assignee, rich editor). |
 | `MergeTicketsDialog.vue` / `MergeByCodeDialog.vue` | Merge related tickets. |
 | `AssigneeDropdown` / `StatusDropdown` / `PriorityDropdown` | Inline editable metadata. |

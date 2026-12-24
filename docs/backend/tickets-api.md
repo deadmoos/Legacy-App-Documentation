@@ -42,10 +42,32 @@ responded, contact id, overdue flag in the **user's timezone**).
 | `assignee_ids` | Comma-separated ids; supports `unassigned`. |
 | `search` | Matches short_code, subject, internal_subject, requester, and any message sender/`to`/`cc`/`bcc` (Postgres `unnest`). |
 | `updated_since` | ISO datetime; returns only tickets with newer `last_activity_at` (polling). |
-| `page`, `limit` | Pagination (defaults `1`, `25`). |
+| `page`, `limit` | Pagination (defaults `1`, `25`; `limit` is clamped to 1–100). |
 
 Response: `{ tickets: [...], total, page, limit, pages }`, with `Cache-Control: no-store`.
-Ordered by `last_activity_at` desc.
+Ordered by `last_activity_at` desc. Each ticket carries `is_unread` for the **calling user**
+(see [Read state](#read-state)).
+
+### Read state {#read-state}
+
+Read/unread is **per agent**, like a shared Gmail inbox: one agent opening a ticket does not
+mark it read for anyone else. Stored in `tickets.ticket_reads (ticket_id, user_id,
+last_read_at)`. A ticket is unread for a user when:
+
+1. they explicitly marked it unread (row exists, `last_read_at` NULL), or
+2. a customer message landed after they last read it (`tickets.last_inbound_at >
+   last_read_at`, or no row at all).
+
+`last_inbound_at` is stamped with the **server clock** on every inbound message (IMAP
+fan-out and Mailgun), not the email's `Date` header, which can predate a read when polling
+lags. Agent replies, notes, and field edits never make a ticket unread. Tickets that existed
+before this feature have `last_inbound_at` NULL and read as "read" until their next customer
+reply.
+
+| Endpoint | Body | Effect |
+| --- | --- | --- |
+| `POST /<id>/read` | none | Mark read for the caller. Called by the detail view on open. |
+| `POST /batch/read` | `{ ticket_ids, read: bool }` | Mark read / unread for the caller. Out-of-visibility ids are skipped. |
 
 ### `POST /` — create ticket
 
@@ -144,7 +166,9 @@ parallel `inline_cids`, and `forward_attachment_ids` (re-attach existing S3 obje
 
 Inbound customer activity reopens a dormant ticket. `reopen_ticket_if_closed()` (and the
 fan-out step) promote a ticket from `closed` or `waiting_customer` back to `open` when a new
-**inbound** message lands. Outbound messages never change status. See
+**inbound** message lands. Outbound messages never change status. Any move back to `open`
+(including an agent's `PATCH`) restarts the SLA; see
+[SLA restart on reopen](/backend/workers#sla-restart-on-reopen) and
 [Email Ingestion](/backend/email-ingestion).
 
 ## Merge

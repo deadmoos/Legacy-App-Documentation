@@ -32,23 +32,38 @@ API (`api/support-tickets/contactsApi.js`):
 
 ## Admin Settings — `/dashboard/admin-settings`
 
-`views/global/AdminSettings.vue`. User management for administrators.
+`views/global/AdminSettings.vue`. Two tabs, like the Settings page: **People** and
+**Google Drive**. `?tab=drive` opens the Drive tab, and so does Google's redirect after
+connecting (`?drive=<result>`).
 
-### Add a user
+### People tab
 
-A form (Name, Email, Phone, Password, Role) posts to `POST /api/auth/signup`. The role
-`Select` offers **End User / Agent / Admin** (not Superadmin).
+A `DataTable` of everyone in the org, active and inactive (`GET /api/auth/users`), with
+search over name, email and phone, a **Show deactivated** filter and sortable columns.
 
-### Current users + deactivation
+- **Add user** opens a dialog (Name, Email, Phone, Password, Role) that posts to
+  `POST /api/auth/signup`. Its role list offers End user / Agent / Admin (not Superadmin).
+- **Edit** (pencil) opens a dialog for name, email, phone, role and an optional **Set new
+  password**, saved with [`PATCH /api/auth/users/:id`](/backend/auth-api#patch-users).
+  Only changed fields are sent. Your own role is locked, and the password field is hidden on
+  your own row. Superadmin rows can only be edited by a superadmin. Moving someone to End user
+  shows a warning that they will lose access to their tickets.
 
-A `DataTable` lists users (`GET /api/tickets/users`). Deleting opens a **Deactivate
-User** dialog that requires:
+### Deactivation
+
+Deactivating (disabled on your own row) opens a **Deactivate User** dialog that requires:
 
 - **Reassign open tickets** to either a user or a group, and
 - A **mailbox action**: transfer the user's mailbox to the org, or disable it.
 
 It then calls `DELETE /api/auth/users/:id` with a `reassign` + `mailbox_action` payload
 and refreshes the list. Groups for reassignment come from `groupsApi.list()`.
+
+### Google Drive tab {#google-drive-tab}
+
+`views/global/DriveSettings.vue`: connection status, **Connect / Reconnect / Disconnect**,
+and **Exports needing attention** with **Try again**. Shows a loading state, and a retry
+message if the settings cannot be loaded. See [Google Drive Export](/modules/google-drive).
 
 > [!WARNING]
 > Like Contacts, Admin Settings is hidden from the menu for non-admins but **not gated

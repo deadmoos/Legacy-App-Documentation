@@ -31,7 +31,14 @@ warnings below).
 | `DATABASE_URL` | ✅ | `Config` | SQLAlchemy connection string (Supabase Postgres). Validated at startup. |
 | `SECRET_KEY` | ✅ | `Config` | Flask secret (signs the session cookie used by the Deal Calculator). Validated at startup. Defaults to `"changeme"` if the env var is absent — but `validate()` still passes, so **set it**. |
 | `JWT_SECRET_KEY` | ✅ (in practice) | `Config` **and** `os.environ` | Signs/verifies session JWTs. `Config` falls back to `SECRET_KEY`, **but** `auth.py`'s `verify_jwt()` reads `os.environ['JWT_SECRET_KEY']` directly — so it must be present in the environment for the ticketing/attendance routes to work. See the gotcha below. |
-| `MAILBOX_ENCRYPTION_KEY` | ✅ | `os.environ` | Fernet key for mailbox IMAP/SMTP passwords. Read at **import time** in `tickets_routes.py`, `mailboxes_routes.py`, `imap_ingest.py` — the app won't start without it. |
+| `MAILBOX_ENCRYPTION_KEY` | ✅ | `os.environ` | Fernet key for mailbox IMAP/SMTP passwords, and for Google Drive credentials. Read at **import time** in `tickets_routes.py`, `mailboxes_routes.py`, `imap_ingest.py` — the app won't start without it. |
+
+> [!CAUTION]
+> **Never change or regenerate `MAILBOX_ENCRYPTION_KEY`.** An invalid value stops every
+> process from starting (this caused a full outage on 2026-12-23). A *different valid* key
+> lets the app start but makes every saved mailbox password and the Google Drive connection
+> unreadable, so replies stop sending. If it is ever changed by mistake, restore the previous
+> value or roll back to the release before the change.
 
 ### AWS S3
 
@@ -43,7 +50,25 @@ warnings below).
 | `S3_PREFIX` | `dealcalc/` | Key prefix for Deal Calculator media. |
 | `PUBLIC_CDN_BASE` | `""` | Optional CDN base for public URLs. |
 
-Ticketing attachments use a fixed `tickets/` prefix.
+Ticketing attachments use fixed prefixes: `tickets/<ticket_id>/<message_id>/<index>/<filename>`
+for Mailgun inbound and `emails/<org_id>/<message_id>/<index>/<filename>` for IMAP. The
+message id and position keep two same-named files apart (see
+[Known issues](/backend/known-issues#same-named-attachments-overwrote-each-other)).
+
+### Google Drive {#google-drive}
+
+Drive export stays switched off (and the UI hidden) until all five are set.
+
+| Variable | Purpose |
+| --- | --- |
+| `GOOGLE_DRIVE_CLIENT_ID` / `GOOGLE_DRIVE_CLIENT_SECRET` | OAuth client of the production Google Cloud project. |
+| `GOOGLE_DRIVE_REDIRECT_URI` | Exactly `https://support.legacyoutsourcing.co.uk/api/drive/callback`; must match the OAuth client. |
+| `GOOGLE_DRIVE_ACCOUNT_EMAIL` | The only Google account allowed to connect. |
+| `GOOGLE_DRIVE_ROOT_FOLDER_ID` | The approved root folder; exports can only go inside it. |
+| `DRIVE_EXPORT_ROLES` | Optional. `agent` lets agents use Drive on tickets; otherwise only admins can. |
+
+Drive credentials are encrypted with `MAILBOX_ENCRYPTION_KEY`. The Google app must be
+**published** (not *Testing*): in Testing, Google ends the connection after 7 days.
 
 ### Mailgun & SMTP
 

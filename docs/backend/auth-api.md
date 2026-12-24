@@ -87,6 +87,40 @@ Creates a user **within the caller's org** and assigns a role. The caller must b
 | `400` | Email or phone already exists. |
 | `403` | Caller is not admin/superadmin. |
 
+### `GET /users` 🔒 (admin/superadmin)
+
+Every user in the caller's org, active **and** inactive, for Admin Settings:
+`[{ id, name, email, number, role, is_active }]`. The assignee pickers use the active-only
+`GET /api/tickets/users` instead.
+
+### `PATCH /users/<user_id>` 🔒 (admin/superadmin) {#patch-users}
+
+Edits a user in the caller's org. Send only the fields that change:
+
+```json
+{ "name": "Asha Rao", "email": "asha@org.com", "number": "07123 456789",
+  "role": "admin", "password": "•••" }
+```
+
+- `name` is required if sent (up to 100 characters). `email` must look like an address and
+  be unique (case-insensitive). `number` must be unique; an empty value removes it.
+- `role` is one of `end_user`, `agent`, `admin`, `superadmin`. It takes effect on the user's
+  next request, because roles are read from `user_orgs` on every request.
+- `password` sets a new password (8–72 characters; bcrypt's limit). A blank value leaves it
+  unchanged. Existing sessions are **not** signed out.
+- **Nobody** can change their own role (so an org always keeps an admin) or set their own
+  password here (use *Forgot password*).
+- Only a **superadmin** can edit a superadmin or make someone one.
+- Role changes and password resets are written to the app log with both user ids.
+
+| Response | When |
+| --- | --- |
+| `200` | Saved; returns the user as in `GET /users`. |
+| `400` | Invalid value, own role or own password. Nothing is saved. |
+| `403` | Caller not admin/superadmin, or the superadmin rules above. |
+| `404` | User not in the caller's org. |
+| `409` | Email or phone number already used by someone else. |
+
 ### `DELETE /users/<user_id>` 🔒 (admin/superadmin)
 
 **Soft-deactivates** a user (`is_active = false`) and safely re-homes their work in one

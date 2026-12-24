@@ -58,7 +58,8 @@ export default {
             { text: 'Email Blaster', link: '/modules/email-blaster' },
             { text: 'Deal Calculator', link: '/modules/deal-calculator' },
             { text: 'Attendance', link: '/modules/attendance' },
-            { text: 'Contacts & Admin', link: '/modules/contacts-and-admin' }
+            { text: 'Contacts & Admin', link: '/modules/contacts-and-admin' },
+            { text: 'Google Drive Export', link: '/modules/google-drive' }
           ]
         }
       ],
@@ -81,7 +82,8 @@ export default {
             { text: 'Mailboxes API', link: '/backend/mailboxes-api' },
             { text: 'Deal Calculator API', link: '/backend/deal-calc-api' },
             { text: 'Email Blaster API', link: '/backend/email-api' },
-            { text: 'Attendance API', link: '/backend/attendance-api' }
+            { text: 'Attendance API', link: '/backend/attendance-api' },
+            { text: 'Google Drive API', link: '/backend/drive-api' }
           ]
         },
         {
