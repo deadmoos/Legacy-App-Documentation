@@ -6,9 +6,9 @@ The copy is made in the background, checked against the original, and recorded s
 can see what was saved, where, by whom and when.
 
 > [!NOTE]
-> **Pilot:** only `admin` and `superadmin` users see Drive on tickets. Agents see nothing
-> until `DRIVE_EXPORT_ROLES=agent` is set on the server (no deploy needed). End users never
-> get access.
+> **Who:** `admin`, `superadmin` and, since 2026-12-24, `agent` (`DRIVE_EXPORT_ROLES=agent`
+> on the server; unset it to go back to admins only, no deploy needed). End users never get
+> access.
 
 ## How it works for staff
 
@@ -19,7 +19,11 @@ can see what was saved, where, by whom and when.
    folder is chosen.
 3. Each attachment shows its state: *Queued*, *Saving*, *Retrying*, *Checking*, *Saved* (with
    a link to the file), or *Needs attention*. The page keeps itself up to date.
-4. **Check again** looks at a saved file in Drive and reports if it has since been changed,
+4. **Save all to Drive (N)** in the folder bar saves every file on the ticket that is not yet
+   in its folder and not on its way, one after another. Files that failed keep their own
+   *Try again*. With no folder chosen, it opens the picker first. If someone changes the
+   ticket's folder meanwhile, it stops.
+5. **Check again** looks at a saved file in Drive and reports if it has since been changed,
    moved, put in the bin or can no longer be found. The app never deletes or overwrites Drive
    files.
 
